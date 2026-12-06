@@ -36,7 +36,7 @@ controls.enableDamping = true;
 controls.dampingFactor = 0.05;
 controls.minDistance = 38;
 controls.maxDistance = 140;
-controls.maxPolarAngle = Math.PI * 0.62;
+controls.maxPolarAngle = Math.PI * 0.68;
 controls.enablePan = false;
 
 // ---------- time-of-day palettes ----------
@@ -163,13 +163,13 @@ const motes = (() => {
   for (let i = 0; i < n; i++) { p.set([rand(-90, 90), rand(-5, 70), rand(-60, 70)], i * 3); ph[i] = rand(0, 100); }
   g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('phase', new THREE.BufferAttribute(ph, 1));
   const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    uniforms: { time: windUniforms.time, map: { value: glowTex }, px: { value: renderer.getPixelRatio() } },
+    uniforms: { time: windUniforms.time, map: { value: glowTex }, px: { value: renderer.getPixelRatio() }, night: skyMat.uniforms.night },
     vertexShader: `uniform float time, px; attribute float phase; varying float vTw;
       void main(){ vec3 p = position; p.y = mod(p.y + time * 0.6 + phase * 3.0 + 5.0, 75.0) - 5.0;
         p.x += sin(time * 0.3 + phase) * 2.0; p.z += cos(time * 0.25 + phase) * 2.0;
         vTw = 0.55 + 0.45 * sin(time * 2.0 + phase * 7.0);
         vec4 mv = modelViewMatrix * vec4(p,1.0); gl_PointSize = px * (60.0 / -mv.z) * (0.6 + 0.4 * fract(phase)); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform sampler2D map; varying float vTw; void main(){ vec4 t = texture2D(map, gl_PointCoord); gl_FragColor = vec4(vec3(1.0,0.98,0.9) * 1.6, t.a * vTw); }` });
+    fragmentShader: `uniform sampler2D map; uniform float night; varying float vTw; void main(){ vec4 t = texture2D(map, gl_PointCoord); gl_FragColor = vec4(mix(vec3(1.0,0.98,0.9), vec3(1.0,0.78,0.32), night) * 1.6, t.a * vTw); }` });
   const pts = new THREE.Points(g, mat); pts.frustumCulled = false; scene.add(pts); return pts;
 })();
 
@@ -188,6 +188,92 @@ const birds = [];
     b.scale.setScalar(rand(0.9, 1.3)); scene.add(b); birds.push(b);
   }
 }
+
+// ---------- floating islets drifting around the citadel ----------
+const islets = [];
+{
+  const rockMat = new THREE.MeshStandardMaterial({ color: 0xb8a58e, roughness: 0.95, flatShading: true });
+  const grassMat = new THREE.MeshStandardMaterial({ color: 0x8cc46a, roughness: 0.9, flatShading: true });
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x5f9e4a, roughness: 0.85, flatShading: true });
+  const blossomMat = new THREE.MeshStandardMaterial({ color: 0xf6c6d8, roughness: 0.8, flatShading: true });
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x7a5a3e, roughness: 1 });
+  const flowerCols = [0xfff4f8, 0xffd1e3, 0xfff1a8, 0xd9c8ff];
+  function islet(r) {
+    const g = new THREE.Group();
+    const rockGeo = new THREE.ConeGeometry(r, r * 2.4, 9, 4, false);
+    rockGeo.rotateX(Math.PI); rockGeo.translate(0, -r * 1.2, 0);
+    const p = rockGeo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i); if (y > -0.01) continue;
+      p.setX(i, p.getX(i) * (0.8 + rng() * 0.45)); p.setZ(i, p.getZ(i) * (0.8 + rng() * 0.45)); p.setY(i, y * (0.85 + rng() * 0.3));
+    }
+    rockGeo.computeVertexNormals();
+    const rock = new THREE.Mesh(rockGeo, rockMat); rock.castShadow = true; g.add(rock);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.02, r * 0.98, r * 0.28, 9), grassMat); top.position.y = r * 0.05; top.receiveShadow = true; g.add(top);
+    const trees = 1 + Math.floor(rng() * 3);
+    for (let i = 0; i < trees; i++) {
+      const a = rng() * Math.PI * 2, d = rng() * r * 0.55, h = r * (0.6 + rng() * 0.6);
+      const t = new THREE.Group(); t.position.set(Math.cos(a) * d, r * 0.18, Math.sin(a) * d);
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.05, r * 0.08, h, 5), trunkMat); trunk.position.y = h / 2; t.add(trunk);
+      const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(r * (0.32 + rng() * 0.2), 0), rng() < 0.4 ? blossomMat : leafMat);
+      crown.position.y = h; crown.castShadow = true; t.add(crown); g.add(t);
+    }
+    for (let i = 0; i < 14; i++) {
+      const a = rng() * Math.PI * 2, d = rng() * r * 0.9;
+      const f = new THREE.Mesh(new THREE.SphereGeometry(r * 0.05, 4, 3), new THREE.MeshStandardMaterial({ color: flowerCols[i % 4], emissive: flowerCols[i % 4], emissiveIntensity: 0.15 }));
+      f.position.set(Math.cos(a) * d, r * 0.2, Math.sin(a) * d); g.add(f);
+    }
+    return g;
+  }
+  const defs = [[-78, 30, -30, 5], [88, 18, -10, 4], [-60, 54, 40, 3], [70, 46, 48, 3.4], [-100, 8, 30, 6], [30, 62, -70, 2.6], [110, 34, -60, 5], [-30, 2, -90, 4.4]];
+  defs.forEach(([x, y, z, r], i) => {
+    const g = islet(r); g.position.set(x, y, z); g.rotation.y = rng() * 6;
+    g.userData = { base: g.position.clone(), ph: i * 1.7, a: Math.atan2(z, x), rad: Math.hypot(x, z), sp: 0.004 + rng() * 0.006 };
+    scene.add(g); islets.push(g);
+  });
+}
+
+// ---------- rainbow (fades out at sunset and night) ----------
+const rainbow = (() => {
+  const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending,
+    uniforms: { amt: { value: 0.55 } },
+    vertexShader: `varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    fragmentShader: `uniform float amt; varying vec2 vP;
+      vec3 hue(float h){ return clamp(abs(mod(h*6.0+vec3(0,4,2),6.0)-3.0)-1.0, 0.0, 1.0); }
+      void main(){ float r = (length(vP) - 300.0) / 40.0; if (r < 0.0 || r > 1.0) discard;
+        float edge = smoothstep(0.0, 0.18, r) * smoothstep(1.0, 0.82, r);
+        float fadeEnds = smoothstep(-40.0, 120.0, vP.y);
+        gl_FragColor = vec4(hue(0.78 * (1.0 - r)) * edge * fadeEnds * amt, 1.0); }` });
+  const m = new THREE.Mesh(new THREE.RingGeometry(300, 340, 128, 1, 0, Math.PI), mat);
+  m.position.set(120, -60, -520); m.rotation.y = -0.25; m.renderOrder = 1; scene.add(m); return m;
+})();
+
+// ---------- falling blossom petals ----------
+const petals = (() => {
+  const n = isMobile ? 120 : 260;
+  const geo = new THREE.PlaneGeometry(0.42, 0.28);
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide, roughness: 0.6, emissive: 0x442233, emissiveIntensity: 0.3 });
+  const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false;
+  const cols = [0xffd6e5, 0xffffff, 0xffc2d6, 0xfff0f5];
+  const data = [];
+  for (let i = 0; i < n; i++) {
+    m.setColorAt(i, new THREE.Color(cols[i % 4]));
+    data.push({ p: new THREE.Vector3(rand(-50, 50), rand(-5, 60), rand(-40, 50)), r: new THREE.Euler(rand(0, 6), rand(0, 6), rand(0, 6)), sp: rand(0.8, 1.8), sw: rand(0, 6) });
+  }
+  m.userData.data = data; scene.add(m); return m;
+})();
+const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _one = new THREE.Vector3(1, 1, 1);
+
+// ---------- shooting stars at night ----------
+const shooting = (() => {
+  const tex = softTexture((g, s) => { const r = g.createLinearGradient(0, 0, s, 0); r.addColorStop(0, 'rgba(255,255,255,0)'); r.addColorStop(0.85, 'rgba(220,235,255,.9)'); r.addColorStop(1, 'rgba(255,255,255,1)'); g.fillStyle = r; g.fillRect(0, s * 0.45, s, s * 0.1); }, 128);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(90, 6), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, opacity: 0 }));
+  m.userData = { t: 99, dir: new THREE.Vector3(), start: new THREE.Vector3() }; scene.add(m); return m;
+})();
+
+// ---------- Hi3D airship sailing around the citadel ----------
+const airship = new THREE.Group(); scene.add(airship); airship.visible = false;
+let airshipLantern = null;
 
 // ---------- the Hi3D model: one complete diorama ----------
 const manager = new THREE.LoadingManager();
@@ -222,6 +308,21 @@ loader.load(BASE + 'models/aetheria.glb', (g) => {
 }, (e) => { if (e.total) { const v = Math.round((e.loaded / e.total) * 100); fill.style.width = v + '%'; pct.textContent = v + '%'; } },
 (err) => { console.error(err); pct.textContent = 'could not load the model'; });
 
+new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(BASE + 'models/airship.glb', (g) => {
+  const root = g.scene;
+  root.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
+  const box = new THREE.Box3().setFromObject(root); const size = box.getSize(new THREE.Vector3()); const c = box.getCenter(new THREE.Vector3());
+  const s = 13 / Math.max(size.x, size.z); root.scale.setScalar(s); root.position.set(-c.x * s, -c.y * s, -c.z * s);
+  const pivot = new THREE.Group(); pivot.add(root); airship.add(pivot);
+  // the concept faces +x; turn it so the bow points along the path tangent
+  pivot.rotation.y = size.x >= size.z ? Math.PI / 2 : 0;
+  airship.userData.pivot = pivot;
+  airshipLantern = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffd08a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
+  airshipLantern.scale.setScalar(5); airshipLantern.position.set(0, -size.y * s * 0.2, 6.5); airship.add(airshipLantern);
+  airship.visible = true;
+  document.getElementById('view-ship').hidden = false;
+}, undefined, () => {});
+
 function finishLoading() { fill.style.width = '100%'; pct.textContent = '100%'; setTimeout(() => document.getElementById('loader').classList.add('done'), 400); }
 
 // ---------- post-processing ----------
@@ -247,6 +348,59 @@ const story = document.getElementById('story');
 document.getElementById('btn-story').onclick = () => (story.hidden = !story.hidden);
 document.getElementById('story-close').onclick = () => (story.hidden = true);
 document.getElementById('btn-hide').onclick = (e) => { const h = document.body.classList.toggle('ui-hidden'); e.target.textContent = h ? '◉ Show UI' : '◌ Hide UI'; };
+
+// viewpoints: fly the camera to a framing, or ride along with the airship
+const VIEWS = {
+  panorama: { pos: [0, 70, 135], tgt: [0, 22, 0] },
+  meadow:   { pos: [8, 6, 48], tgt: [0, 9, 0] },
+  castle:   { pos: [-26, 50, 36], tgt: [0, 34, 0] },
+  below:    { pos: [30, -14, 52], tgt: [0, 12, 0] },
+};
+let flyTo = null, rideShip = false;
+document.querySelectorAll('#views button').forEach((b) => b.onclick = () => {
+  document.querySelectorAll('#views button').forEach((x) => x.classList.remove('on')); b.classList.add('on');
+  tour = false; btnTour.classList.remove('on');
+  rideShip = b.dataset.view === 'ship';
+  flyTo = rideShip ? null : { pos: new THREE.Vector3(...VIEWS[b.dataset.view].pos), tgt: new THREE.Vector3(...VIEWS[b.dataset.view].tgt) };
+  controls.minDistance = rideShip ? 0 : 20;
+});
+controls.addEventListener('start', () => { flyTo = null; rideShip = false; controls.minDistance = 20; document.querySelectorAll('#views button').forEach((x) => x.classList.remove('on')); });
+btnTour.addEventListener('click', () => { flyTo = null; rideShip = false; controls.minDistance = 38; });
+
+// photo mode: render a clean frame and download it
+document.getElementById('btn-photo').onclick = () => {
+  composer.render();
+  const a = document.createElement('a'); a.download = 'aetheria-' + ORDER[paletteIdx] + '.png'; a.href = renderer.domElement.toDataURL('image/png'); a.click();
+  document.body.classList.add('flash'); setTimeout(() => document.body.classList.remove('flash'), 350);
+};
+
+// ambient sound: soft wind + slow wind-chime notes, generated live (no audio files)
+let audio = null;
+function startAudio() {
+  const ctx = new AudioContext(); const master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
+  master.gain.linearRampToValueAtTime(0.55, ctx.currentTime + 2);
+  const buf = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate); const d = buf.getChannelData(0);
+  let last = 0; for (let i = 0; i < d.length; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; }
+  const noise = ctx.createBufferSource(); noise.buffer = buf; noise.loop = true;
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 500;
+  const lfo = ctx.createOscillator(); lfo.frequency.value = 0.07; const lfoG = ctx.createGain(); lfoG.gain.value = 300; lfo.connect(lfoG).connect(lp.frequency); lfo.start();
+  const windG = ctx.createGain(); windG.gain.value = 0.35; noise.connect(lp).connect(windG).connect(master); noise.start();
+  const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66];
+  const chime = () => {
+    if (!audio) return; const t = ctx.currentTime; const f = scale[Math.floor(Math.random() * scale.length)];
+    [1, 2.76].forEach((m, i) => { const o = ctx.createOscillator(); const g = ctx.createGain(); o.type = 'sine'; o.frequency.value = f * m;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(i ? 0.012 : 0.05, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 3.5);
+      o.connect(g).connect(master); o.start(t); o.stop(t + 3.6); });
+    setTimeout(chime, 900 + Math.random() * 2600);
+  };
+  chime();
+  return { ctx, master };
+}
+const btnSound = document.getElementById('btn-sound');
+btnSound.onclick = () => {
+  if (!audio) { audio = startAudio(); btnSound.classList.add('on'); btnSound.textContent = '♪ Sound on'; }
+  else { const a = audio; audio = null; a.master.gain.linearRampToValueAtTime(0, a.ctx.currentTime + 0.6); setTimeout(() => a.ctx.close(), 700); btnSound.classList.remove('on'); btnSound.textContent = '♪ Sound'; }
+};
 
 // ---------- loop ----------
 const clock = new THREE.Clock();
@@ -278,6 +432,41 @@ function frame() {
     b.lookAt(Math.cos(a + 0.05) * u.rad, b.position.y, Math.sin(a + 0.05) * u.rad * 0.8);
     const f = Math.sin(t * u.flap + u.ph * 5) * 0.9; u.l.rotation.z = f; u.r.rotation.z = -f;
   });
+
+  // islets drift on slow orbits and bob
+  islets.forEach((g) => { const u = g.userData; const a = u.a + t * u.sp; g.position.set(Math.cos(a) * u.rad, u.base.y + Math.sin(t * 0.5 + u.ph) * 1.2, Math.sin(a) * u.rad); g.rotation.y += dt * 0.03; });
+  // rainbow only in daylight
+  const dayAmt = ORDER[paletteIdx] === 'day' ? 1 : 0;
+  rainbow.material.uniforms.amt.value += (dayAmt * 0.5 - rainbow.material.uniforms.amt.value) * Math.min(1, dt * 1.2);
+  // petals swirl down and recycle
+  { const D = petals.userData.data;
+    for (let i = 0; i < D.length; i++) { const p = D[i];
+      p.p.y -= dt * p.sp; p.p.x += Math.sin(t * 0.7 + p.sw) * dt * 1.6 + dt * 0.8; p.p.z += Math.cos(t * 0.5 + p.sw) * dt * 0.9;
+      p.r.x += dt * 1.7; p.r.z += dt * 1.1;
+      if (p.p.y < -8) { p.p.set(rand(-50, 40), rand(45, 62), rand(-40, 50)); }
+      petals.setMatrixAt(i, _m4.compose(p.p, _q.setFromEuler(p.r), _one)); }
+    petals.instanceMatrix.needsUpdate = true; }
+  // shooting stars
+  { const u = shooting.userData; u.t += dt;
+    if (u.t > 2.2 && nightAmt > 0.6 && Math.random() < dt * 0.35) {
+      u.t = 0; u.start.set(rand(-400, 400), rand(220, 380), rand(-600, -450)); u.dir.set(rand(-1, 1) < 0 ? -1 : 1, -0.35, 0).normalize();
+      shooting.rotation.set(0, 0, Math.atan2(u.dir.y, u.dir.x)); }
+    shooting.position.copy(u.start).addScaledVector(u.dir, u.t * 420);
+    shooting.material.opacity = u.t < 1 ? Math.sin(u.t * Math.PI) * nightAmt : 0; }
+  // airship circuit
+  if (airship.visible) {
+    const a = t * 0.045, rx = 96, rz = 74; airship.position.set(Math.cos(a) * rx, 44 + Math.sin(t * 0.3) * 3, Math.sin(a) * rz);
+    const tx = -Math.sin(a) * rx, tz = Math.cos(a) * rz; airship.rotation.set(0, Math.atan2(tx, tz), Math.sin(t * 0.6) * 0.04);
+    airship.userData.pivot.rotation.z = Math.sin(t * 0.8) * 0.03;
+    if (airshipLantern) airshipLantern.material.opacity = 0.15 + nightAmt * 0.8;
+  }
+  if (rideShip && airship.visible) {
+    const behind = new THREE.Vector3(0, 7, -22).applyEuler(airship.rotation).add(airship.position);
+    camera.position.lerp(behind, 0.05); controls.target.lerp(new THREE.Vector3(0, 24, 0).lerp(airship.position, 0.35), 0.05);
+  } else if (flyTo) {
+    camera.position.lerp(flyTo.pos, 0.03); controls.target.lerp(flyTo.tgt, 0.03);
+    if (camera.position.distanceTo(flyTo.pos) < 0.3) flyTo = null;
+  }
 
   if (tour) {
     tourT += dt;

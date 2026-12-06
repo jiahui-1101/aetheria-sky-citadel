@@ -20,7 +20,7 @@ html, body { height: 100%; overflow: hidden; background: #9cc6ef; font-family: '
 .badge { pointer-events: auto; font-size: 12px; letter-spacing: .08em; padding: 9px 14px; border-radius: 999px;
   background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.45); backdrop-filter: blur(10px); text-shadow: 0 1px 6px rgba(0,0,0,.25); }
 
-#controls { position: fixed; left: 50%; bottom: clamp(16px, 4vh, 36px); transform: translateX(-50%); z-index: 5; display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;
+#controls { position: fixed; left: 50%; bottom: clamp(16px, 4vh, 36px); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); z-index: 5; display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;
   padding: 6px; border-radius: 999px; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.4); backdrop-filter: blur(12px); transition: opacity .6s; }
 #controls button { font: 500 13px 'Inter', sans-serif; color: #fff; background: transparent; border: 0; padding: 10px 16px; border-radius: 999px; cursor: pointer;
   text-shadow: 0 1px 6px rgba(0,0,0,.3); transition: background .25s; white-space: nowrap; }
@@ -57,3 +57,22 @@ body.ui-hidden #controls:hover { opacity: 1; }
 .concept { margin: 16px 0 12px; background: #fff; border-radius: 12px; overflow: hidden; border: 1px solid #dfe8f3; }
 .concept img { width: 100%; display: block; }
 .concept figcaption { font-size: 12px; padding: 8px; text-align: center; }
+
+#views { position: fixed; left: clamp(16px, 3vw, 32px); top: 50%; transform: translateY(-50%); z-index: 5; display: flex; flex-direction: column; gap: 4px;
+  padding: 8px; border-radius: 16px; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.4); backdrop-filter: blur(12px); transition: opacity .6s; }
+#views span { font-size: 10px; letter-spacing: .25em; text-transform: uppercase; opacity: .8; padding: 4px 10px 6px; text-shadow: 0 1px 6px rgba(0,0,0,.3); }
+#views button { font: 500 13px 'Inter', sans-serif; color: #fff; background: transparent; border: 0; padding: 8px 12px; border-radius: 10px; cursor: pointer; text-align: left;
+  text-shadow: 0 1px 6px rgba(0,0,0,.3); transition: background .25s; white-space: nowrap; }
+#views button:hover { background: rgba(255,255,255,.18); }
+#views button.on { background: rgba(255,255,255,.88); color: #1d3557; text-shadow: none; }
+#views button[hidden] { display: none; }
+body.ui-hidden #views { opacity: 0; pointer-events: none; }
+body::after { content: ''; position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 30; transition: opacity .35s; }
+body.flash::after { opacity: .7; transition: none; }
+@media (max-width: 640px) {
+  #controls { border-radius: 22px; gap: 2px; }
+  #views { top: auto; bottom: 118px; left: 50%; transform: translateX(-50%); flex-direction: row; flex-wrap: wrap; justify-content: center; width: calc(100vw - 24px); padding: 4px; }
+  #views span { display: none; }
+  #views button { padding: 6px 9px; font-size: 11px; }
+}
+.refs2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .refs2 .concept { margin: 16px 0 8px; }
