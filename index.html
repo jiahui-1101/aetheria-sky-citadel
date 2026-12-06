@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aetheria · The Sky Citadel — made with Hi3D</title>
+  <meta name="description" content="An interactive floating sky citadel built from a single Hi3D-generated 3D model." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <div id="loader">
+    <div class="loader-inner">
+      <div class="loader-title">Aetheria</div>
+      <div class="loader-sub">summoning the sky citadel…</div>
+      <div class="bar"><span id="bar-fill"></span></div>
+      <div id="loader-pct">0%</div>
+    </div>
+  </div>
+
+  <header id="hud">
+    <div class="brand">
+      <h1>Aetheria</h1>
+      <p>The Sky Citadel · <em>a world above the clouds</em></p>
+    </div>
+    <div class="badge">One world · one model · made with <strong>Hi3D</strong></div>
+  </header>
+
+  <nav id="controls">
+    <button id="btn-tour" class="on" title="Cinematic camera">✦ Cinematic</button>
+    <button id="btn-time" title="Change time of day">☀ Day</button>
+    <button id="btn-story" title="How it was made">◈ Making of</button>
+    <button id="btn-hide" title="Hide interface">◌ Hide UI</button>
+  </nav>
+
+  <aside id="story" hidden>
+    <button class="close" id="story-close" aria-label="Close">×</button>
+    <h2>How Aetheria was made</h2>
+    <ol class="steps">
+      <li><span>1</span>One prompt → Hi3D text-to-image concept of the whole world</li>
+      <li><span>2</span>Hi3D v3.0 image-to-3D turned it into <b>one</b> textured PBR model: meadow, waterfalls, floating island, castle, oak tree, angel, bridges and lighthouse</li>
+      <li><span>3</span>Staged live in the browser with Three.js: sky, drifting clouds, birds, light motes, day / sunset / night and bloom</li>
+    </ol>
+    <figure class="concept"><img src="./refs/aetheria.png" alt="Hi3D concept image of the whole Aetheria diorama" /><figcaption>Hi3D concept → one 3D model</figcaption></figure>
+    <p class="note">Drag to orbit · scroll to zoom · the scene runs in real time on your device.</p>
+  </aside>
+
+  <footer id="hint">drag to explore · scroll to zoom</footer>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
