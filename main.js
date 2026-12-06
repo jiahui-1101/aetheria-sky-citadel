@@ -225,7 +225,8 @@ const islets = [];
     }
     return g;
   }
-  const defs = [[-78, 30, -30, 5], [88, 18, -10, 4], [-60, 54, 40, 3], [70, 46, 48, 3.4], [-100, 8, 30, 6], [30, 62, -70, 2.6], [110, 34, -60, 5], [-30, 2, -90, 4.4]];
+  // kept well above or below the line of sight between the cameras and the citadel, so they frame it without blocking it
+  const defs = [[-78, 82, -30, 4], [88, -8, -10, 5], [-60, 90, 40, 3], [70, 78, 48, 3.4], [-100, -6, 30, 6], [30, 96, -70, 2.6], [110, 74, -60, 4.5], [-40, -12, -90, 5]];
   defs.forEach(([x, y, z, r], i) => {
     const g = islet(r); g.position.set(x, y, z); g.rotation.y = rng() * 6;
     g.userData = { base: g.position.clone(), ph: i * 1.7, a: Math.atan2(z, x), rad: Math.hypot(x, z), sp: 0.004 + rng() * 0.006 };
@@ -538,11 +539,13 @@ function frame() {
     airship.userData.pivot.rotation.z = Math.sin(t * 0.8) * 0.03;
     if (airshipLantern) airshipLantern.material.opacity = 0.15 + nightAmt * 0.8;
   }
+  { const wantFov = (rideShip && airship.visible) ? (isMobile ? 46 : 34) : (isMobile ? 62 : 48);
+    if (Math.abs(camera.fov - wantFov) > 0.05) { camera.fov += (wantFov - camera.fov) * Math.min(1, dt * 2); camera.updateProjectionMatrix(); } }
   if (rideShip && airship.visible) {
     // over the ship's shoulder: just outside its path and a little behind, looking past it at the citadel
     const out = new THREE.Vector3(airship.position.x, 0, airship.position.z).normalize();
-    const behind = new THREE.Vector3(0, 0, -16).applyEuler(airship.rotation).add(airship.position).addScaledVector(out, 26).add(new THREE.Vector3(0, 9, 0));
-    const ahead = airship.position.clone().lerp(new THREE.Vector3(0, 24, 0), 0.45);
+    const behind = new THREE.Vector3(0, 0, -18).applyEuler(airship.rotation).add(airship.position).addScaledVector(out, 30).add(new THREE.Vector3(0, 9, 0));
+    const ahead = airship.position.clone().lerp(new THREE.Vector3(0, 24, 0), 0.3);
     camera.position.lerp(behind, 0.05); controls.target.lerp(ahead, 0.05);
   } else if (flyTo) {
     camera.position.lerp(flyTo.pos, 0.03); controls.target.lerp(flyTo.tgt, 0.03);
