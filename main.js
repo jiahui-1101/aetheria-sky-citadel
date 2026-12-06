@@ -248,6 +248,28 @@ const rainbow = (() => {
   m.position.set(120, -60, -520); m.rotation.y = -0.25; m.renderOrder = 1; scene.add(m); return m;
 })();
 
+// ---------- god-rays: soft golden shafts of light falling on the citadel ----------
+const rays = (() => {
+  const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    uniforms: { amt: { value: 0.0 }, col: { value: new THREE.Color(0xffe2a8) }, time: windUniforms.time },
+    vertexShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position,1.0);
+      vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform float amt, time; uniform vec3 col; varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+      void main(){ float edge = pow(abs(dot(vN, vV)), 1.6);
+        float along = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.55, vUv.y);
+        float shimmer = 0.75 + 0.25 * sin(vUv.x * 40.0 + time * 0.6) * sin(vUv.x * 17.0 - time * 0.4);
+        gl_FragColor = vec4(col * edge * along * shimmer * amt, 1.0); }` });
+  const g = new THREE.Group();
+  [[0, 0, 0, 9, 0], [-9, 0, 4, 5, 0.6], [8, 0, -5, 6, -0.5], [3, 0, 10, 4, 0.3], [-4, 0, -10, 4.5, -0.2]].forEach(([x, , z, r, tilt]) => {
+    const geo = new THREE.CylinderGeometry(r * 0.35, r, 160, 32, 1, true);
+    const m = new THREE.Mesh(geo, mat); m.position.set(x, 80 + 14, z); m.rotation.z = tilt * 0.12 - 0.18; m.rotation.x = tilt * 0.08;
+    m.renderOrder = 3; g.add(m);
+  });
+  scene.add(g); return g;
+})();
+const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffe6b0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.35, fog: false }));
+halo.scale.setScalar(26); halo.renderOrder = 4;
+
 // ---------- falling blossom petals ----------
 const petals = (() => {
   const n = isMobile ? 120 : 260;
@@ -292,17 +314,63 @@ function glowAt(x, y, z, size, color) {
   const l = new THREE.PointLight(color, 0, size * 4, 2); l.position.copy(s.position); hero.add(l);
   nightGlows.push({ s, l });
 }
+// Sacred stone: only the near-white parts of the texture (castle, bridges, lighthouse, angel)
+// become warm ivory marble with fine gold veins; grass, tree and flowers keep their colours.
+const marble = { scale: { value: 1 }, night: null };
+function sanctify(mat) {
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.mScale = marble.scale;
+    sh.uniforms.mNight = skyMat.uniforms.night;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMPos = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vMPos; uniform float mScale; uniform float mNight;
+      float mh(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+      float mn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+        return mix(mix(mix(mh(i), mh(i+vec3(1,0,0)), f.x), mix(mh(i+vec3(0,1,0)), mh(i+vec3(1,1,0)), f.x), f.y),
+                   mix(mix(mh(i+vec3(0,0,1)), mh(i+vec3(1,0,1)), f.x), mix(mh(i+vec3(0,1,1)), mh(i+vec3(1,1,1)), f.x), f.y), f.z); }
+      float fbm(vec3 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { v += a * mn(p); p *= 2.03; a *= 0.5; } return v; }
+      float stoneMask = 0.0; vec3 veinGold = vec3(0.0);`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+      {
+        vec3 c = diffuseColor.rgb; float mx = max(c.r, max(c.g, c.b)), mnv = min(c.r, min(c.g, c.b));
+        float lum = dot(c, vec3(0.299, 0.587, 0.114)); float sat = (mx - mnv) / max(mx, 1e-3);
+        stoneMask = smoothstep(0.22, 0.5, lum) * (1.0 - smoothstep(0.14, 0.32, sat));
+        vec3 p = vMPos * mScale * 0.9;
+        float n = fbm(p * 0.07);
+        float vein = 1.0 - smoothstep(0.06, 0.34, abs(sin((p.x * 0.35 + p.y * 0.6 + p.z * 0.3) + n * 9.0)));
+        float fine = 1.0 - smoothstep(0.03, 0.18, abs(sin((p.y * 1.1 - p.x * 0.7 + p.z * 0.5) + fbm(p * 0.16 + 7.0) * 11.0)));
+        float cloudy = fbm(p * 0.05 + 3.0);
+        vec3 ivory = mix(vec3(0.93, 0.80, 0.60), vec3(0.99, 0.90, 0.74), cloudy);
+        vec3 stone = c * ivory * 1.04;
+        stone = mix(stone, stone * vec3(0.93, 0.88, 0.80), smoothstep(0.45, 0.75, cloudy) * 0.35);
+        float veins = clamp(vein * 0.85 + fine * 0.45, 0.0, 1.0);
+        stone = mix(stone, vec3(0.62, 0.42, 0.14), veins * 0.8);
+        veinGold = vec3(1.0, 0.78, 0.42) * veins;
+        diffuseColor.rgb = mix(c, stone, stoneMask);
+      }`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+      metalnessFactor = mix(metalnessFactor, 0.0, stoneMask); roughnessFactor = mix(roughnessFactor, 0.5, stoneMask);`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      totalEmissiveRadiance += stoneMask * (vec3(1.0, 0.9, 0.7) * 0.03 + veinGold * (0.06 + mNight * 0.22));`);
+  };
+  mat.customProgramCacheKey = () => 'sanctified';
+  mat.roughness = Math.min(mat.roughness ?? 1, 0.75);
+  mat.needsUpdate = true;
+}
+
 loader.load(BASE + 'models/aetheria.glb', (g) => {
   const root = g.scene;
-  root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (o.material) o.material.envMapIntensity = 1.0; } });
+  root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (o.material) { o.material.envMapIntensity = 1.0; sanctify(o.material); } } });
   const box = new THREE.Box3().setFromObject(root); const size = box.getSize(new THREE.Vector3()); const c = box.getCenter(new THREE.Vector3());
-  const s = HERO_H / size.y; root.scale.setScalar(s); root.position.set(-c.x * s, -box.min.y * s, -c.z * s);
+  const s = HERO_H / size.y; marble.scale.value = s; root.scale.setScalar(s); root.position.set(-c.x * s, -box.min.y * s, -c.z * s);
   hero.add(root); heroModel = root;
   const w = size.x * s, d = size.z * s;
   // night glows: the cube on the meadow and the lighthouse lantern (positions relative to the model)
   glowAt(0, HERO_H * 0.1, d * 0.15, 5, 0xdfe9ff);
   glowAt(w * 0.4, HERO_H * 0.88, 0, 5, 0xffd9a0);
   glowAt(0, HERO_H * 0.97, 0, 6, 0xfff2d0);
+  halo.position.set(0, HERO_H * 0.86, -2); hero.add(halo);
   hero.position.set(0, 2, 0);
   finishLoading();
 }, (e) => { if (e.total) { const v = Math.round((e.loaded / e.total) * 100); fill.style.width = v + '%'; pct.textContent = v + '%'; } },
@@ -334,7 +402,7 @@ composer.addPass(new OutputPass());
 const vignette = new ShaderPass({
   uniforms: { tDiffuse: { value: null }, amt: { value: 0.9 } },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float amt; varying vec2 vUv; void main(){ vec4 c = texture2D(tDiffuse, vUv); float d = distance(vUv, vec2(0.5)); c.rgb *= mix(1.0, smoothstep(0.85, 0.25, d), amt * 0.55); gl_FragColor = c; }`,
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float amt; varying vec2 vUv; void main(){ vec4 c = texture2D(tDiffuse, vUv); float d = distance(vUv, vec2(0.5)); float l = dot(c.rgb, vec3(0.299, 0.587, 0.114)); c.rgb = mix(vec3(l), c.rgb, 1.14); c.rgb = clamp((c.rgb - 0.5) * 1.08 + 0.5, 0.0, 1.0); c.rgb *= mix(1.0, smoothstep(0.85, 0.25, d), amt * 0.55); gl_FragColor = c; }`,
 });
 composer.addPass(vignette);
 
@@ -438,6 +506,13 @@ function frame() {
   // rainbow only in daylight
   const dayAmt = ORDER[paletteIdx] === 'day' ? 1 : 0;
   rainbow.material.uniforms.amt.value += (dayAmt * 0.5 - rainbow.material.uniforms.amt.value) * Math.min(1, dt * 1.2);
+  // god-rays: gold by day, amber at sunset, faint silver moonbeams at night
+  { const isSunset = ORDER[paletteIdx] === 'sunset';
+    const want = ORDER[paletteIdx] === 'night' ? 0.10 : isSunset ? 0.32 : 0.22;
+    const u = rays.children[0].material.uniforms; u.amt.value += (want - u.amt.value) * Math.min(1, dt * 1.2);
+    u.col.value.lerp(tmpC.set(ORDER[paletteIdx] === 'night' ? 0xbfd0ff : isSunset ? 0xffc27a : 0xffe2a8), Math.min(1, dt));
+    rays.rotation.y += dt * 0.01;
+    halo.material.opacity = (0.28 + Math.sin(t * 0.8) * 0.06) * (1 - nightAmt * 0.6); }
   // petals swirl down and recycle
   { const D = petals.userData.data;
     for (let i = 0; i < D.length; i++) { const p = D[i];
@@ -461,8 +536,11 @@ function frame() {
     if (airshipLantern) airshipLantern.material.opacity = 0.15 + nightAmt * 0.8;
   }
   if (rideShip && airship.visible) {
-    const behind = new THREE.Vector3(0, 7, -22).applyEuler(airship.rotation).add(airship.position);
-    camera.position.lerp(behind, 0.05); controls.target.lerp(new THREE.Vector3(0, 24, 0).lerp(airship.position, 0.35), 0.05);
+    // over the ship's shoulder: just outside its path and a little behind, looking past it at the citadel
+    const out = new THREE.Vector3(airship.position.x, 0, airship.position.z).normalize();
+    const behind = new THREE.Vector3(0, 0, -16).applyEuler(airship.rotation).add(airship.position).addScaledVector(out, 26).add(new THREE.Vector3(0, 9, 0));
+    const ahead = airship.position.clone().lerp(new THREE.Vector3(0, 24, 0), 0.45);
+    camera.position.lerp(behind, 0.05); controls.target.lerp(ahead, 0.05);
   } else if (flyTo) {
     camera.position.lerp(flyTo.pos, 0.03); controls.target.lerp(flyTo.tgt, 0.03);
     if (camera.position.distanceTo(flyTo.pos) < 0.3) flyTo = null;

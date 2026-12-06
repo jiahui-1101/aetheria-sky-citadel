@@ -17,6 +17,8 @@ Built for the **12.05 ATOX × Hi3D Workshop** (Malaysia, December 2026).
 2. **One 3D model:** Hi3D v3.0 image-to-3D (geometry + PBR texture) turned that image into one complete model.
 3. **A second Hi3D model, the airship:** a storybook airship concept (Nano-Banana-Pro), then Hi3D v3.0 image-to-3D. It sails a slow circuit around the citadel with a lantern that glows at night.
 4. **Staged live with Three.js:**
+   - Sacred stone: a custom shader turns only the white stone of the Hi3D texture into warm ivory marble with fine gold veins (the veins glow softly at night). Grass, tree and flowers keep their colours.
+   - Holy light: golden god-rays fall on the citadel and a soft halo glows around the spire.
    - Sky and light: a gradient sky shader with stars at night; day, sunset and night lighting that blends smoothly; bloom and a vignette.
    - Moving details: drifting cloud banks, eight floating islets with trees and flowers, a flock of doves, falling blossom petals, light motes that become fireflies at night, a rainbow by day and shooting stars at night.
    - Camera: a slow cinematic orbit.
