@@ -419,7 +419,7 @@ document.getElementById('btn-hide').onclick = (e) => { const h = document.body.c
 
 // viewpoints: fly the camera to a framing, or ride along with the airship
 const VIEWS = {
-  panorama: { pos: [0, 70, 135], tgt: [0, 22, 0] },
+  panorama: { pos: [34, 46, 96], tgt: [0, 22, 0] },
   meadow:   { pos: [8, 6, 48], tgt: [0, 9, 0] },
   castle:   { pos: [-26, 50, 36], tgt: [0, 34, 0] },
   below:    { pos: [30, -14, 52], tgt: [0, 12, 0] },
@@ -429,11 +429,14 @@ document.querySelectorAll('#views button').forEach((b) => b.onclick = () => {
   document.querySelectorAll('#views button').forEach((x) => x.classList.remove('on')); b.classList.add('on');
   tour = false; btnTour.classList.remove('on');
   rideShip = b.dataset.view === 'ship';
-  flyTo = rideShip ? null : { pos: new THREE.Vector3(...VIEWS[b.dataset.view].pos), tgt: new THREE.Vector3(...VIEWS[b.dataset.view].tgt) };
+  // views are framed against the citadel's front, so turn them with its current rotation and hold the spin
+  const yAxis = new THREE.Vector3(0, 1, 0);
+  if (!rideShip) spin = false;
+  flyTo = rideShip ? null : { pos: new THREE.Vector3(...VIEWS[b.dataset.view].pos).applyAxisAngle(yAxis, hero.rotation.y), tgt: new THREE.Vector3(...VIEWS[b.dataset.view].tgt).applyAxisAngle(yAxis, hero.rotation.y) };
   controls.minDistance = rideShip ? 0 : 20;
 });
 controls.addEventListener('start', () => { flyTo = null; rideShip = false; controls.minDistance = 20; document.querySelectorAll('#views button').forEach((x) => x.classList.remove('on')); });
-btnTour.addEventListener('click', () => { flyTo = null; rideShip = false; controls.minDistance = 38; });
+btnTour.addEventListener('click', () => { flyTo = null; rideShip = false; spin = true; controls.minDistance = 38; });
 
 // photo mode: render a clean frame and download it
 document.getElementById('btn-photo').onclick = () => {
