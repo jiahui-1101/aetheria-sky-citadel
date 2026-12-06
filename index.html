@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Aetheria · The Sky Citadel — made with Hi3D</title>
-  <meta name="description" content="An interactive floating sky citadel built from a single Hi3D-generated 3D model." />
+  <meta name="description" content="An interactive floating sky citadel built from Hi3D-generated 3D models: a floating sky citadel and a storybook airship." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500&display=swap" rel="stylesheet" />
-  <script type="module" crossorigin src="./assets/index-DH7vPXXE.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-Cx30SzmK.css">
+  <script type="module" crossorigin src="./assets/index-KO4D9d69.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-QOoRo3t_.css">
 </head>
 <body>
   <canvas id="scene"></canvas>
@@ -27,14 +27,25 @@
       <h1>Aetheria</h1>
       <p>The Sky Citadel · <em>a world above the clouds</em></p>
     </div>
-    <div class="badge">One world · one model · made with <strong>Hi3D</strong></div>
+    <div class="badge">A world above the clouds · made with <strong>Hi3D</strong></div>
   </header>
 
   <nav id="controls">
     <button id="btn-tour" class="on" title="Cinematic camera">✦ Cinematic</button>
     <button id="btn-time" title="Change time of day">☀ Day</button>
     <button id="btn-story" title="How it was made">◈ Making of</button>
+    <button id="btn-sound" title="Ambient wind and chimes">♪ Sound</button>
+    <button id="btn-photo" title="Save a photo of this view">◎ Photo</button>
     <button id="btn-hide" title="Hide interface">◌ Hide UI</button>
+  </nav>
+
+  <nav id="views" aria-label="Viewpoints">
+    <span>Explore</span>
+    <button data-view="panorama">Panorama</button>
+    <button data-view="castle">Castle</button>
+    <button data-view="meadow">Meadow</button>
+    <button data-view="below">From below</button>
+    <button data-view="ship" id="view-ship" hidden>Ride the airship</button>
   </nav>
 
   <aside id="story" hidden>
@@ -42,10 +53,11 @@
     <h2>How Aetheria was made</h2>
     <ol class="steps">
       <li><span>1</span>One prompt → Hi3D text-to-image concept of the whole world</li>
-      <li><span>2</span>Hi3D v3.0 image-to-3D turned it into <b>one</b> textured PBR model: meadow, waterfalls, floating island, castle, oak tree, angel, bridges and lighthouse</li>
-      <li><span>3</span>Staged live in the browser with Three.js: sky, drifting clouds, birds, light motes, day / sunset / night and bloom</li>
+      <li><span>2</span>Hi3D v3.0 image-to-3D turned it into one textured PBR diorama: meadow, waterfalls, floating island, castle, oak tree, angel, bridges and lighthouse</li>
+      <li><span>3</span>A second Hi3D model, a storybook airship, sails a slow circuit around the citadel. You can ride along</li>
+      <li><span>4</span>Staged live in the browser with Three.js: sky, drifting clouds and floating islets, doves, blossom petals, a rainbow, fireflies, shooting stars, day / sunset / night, bloom and generated wind-chime sound</li>
     </ol>
-    <figure class="concept"><img src="./refs/aetheria.png" alt="Hi3D concept image of the whole Aetheria diorama" /><figcaption>Hi3D concept → one 3D model</figcaption></figure>
+    <div class="refs2"><figure class="concept"><img src="./refs/aetheria.png" alt="Hi3D concept image of the Aetheria diorama" /><figcaption>Citadel concept</figcaption></figure><figure class="concept"><img src="./refs/airship.png" alt="Hi3D concept image of the airship" /><figcaption>Airship concept</figcaption></figure></div>
     <p class="note">Drag to orbit · scroll to zoom · the scene runs in real time on your device.</p>
   </aside>
 
